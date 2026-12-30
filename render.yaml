@@ -10,4 +10,14 @@ services:
       - key: CLAUDE_MODEL
         value: claude-sonnet-4-5
       - key: WHISPER_MODEL
-        value: small
+        value: base
+      - key: CLIPFORGE_DATA_DIR
+        value: /tmp/clipforge-data
+      - key: MAX_UPLOAD_BYTES
+        value: "104857600"
+      - key: MAX_VIDEO_SECONDS
+        value: "1800"
+      - key: MAX_ACTIVE_JOBS
+        value: "1"
+      - key: MAX_DAILY_JOBS
+        value: "10"
