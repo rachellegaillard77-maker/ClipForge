@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#211a3a" />
+    <title>ClipForge — Créez des clips TikTok</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #211a3a;
+        --panel: #2e2550;
+        --ink: #f6f3ff;
+        --mute: #b9b0d8;
+        --cut: #ffe500;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle at 85% 10%, rgba(255, 229, 0, 0.08), transparent 22rem),
+          var(--bg);
+        color: var(--ink);
+        font: 16px/1.5 "Bricolage Grotesque", sans-serif;
+      }
+      main { max-width: 960px; margin: auto; padding: 40px 18px 72px; }
+      h1 {
+        max-width: 840px;
+        font-size: clamp(2.2rem, 8vw, 4.2rem);
+        line-height: 1;
+        margin: 0 0 26px;
+        font-weight: 800;
+      }
+      input, select, button, a.dl {
+        font: inherit;
+        border: 0;
+        border-radius: 8px;
+      }
+      input { width: 100%; height: 54px; padding: 14px 16px; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+      select { height: 54px; padding: 0 44px 0 14px; background: var(--panel); color: var(--ink); }
+      button, a.dl {
+        min-height: 54px;
+        background: var(--cut);
+        color: #211a3a;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        text-align: center;
+      }
+      button { padding: 0 22px; }
+      button:disabled { opacity: .5; cursor: wait; }
+      :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      #msg { min-height: 24px; color: var(--mute); }
+      #line {
+        position: relative;
+        height: 36px;
+        background: var(--panel);
+        border-radius: 4px;
+        display: none;
+        overflow: hidden;
+        margin-bottom: 4px;
+      }
+      #line i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--cut);
+        min-width: 3px;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 22px;
+        margin-top: 24px;
+      }
+      article { display: flex; flex-direction: column; gap: 8px; }
+      video {
+        width: 100%;
+        aspect-ratio: 9 / 16;
+        background: #000;
+        border-radius: 14px;
+      }
+      h2 { font-size: 1.15rem; margin: 4px 0 0; }
+      p { margin: 0; color: var(--mute); }
+      a.dl { display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+      @media (max-width: 560px) {
+        main { padding-top: 26px; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; }
+        #go { grid-column: 1 / -1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Une longue vidéo entre, des clips TikTok sortent.</h1>
+      <input id="url" type="url" placeholder="Collez un lien YouTube" aria-label="Lien YouTube" />
+      <div class="row">
+        <select id="count" aria-label="Nombre de clips">
+          <option value="3">3 clips</option>
+          <option value="5">5 clips</option>
+          <option value="8">8 clips</option>
+        </select>
+        <select id="len" aria-label="Durée">
+          <option value="30">Environ 30 s</option>
+          <option value="45" selected>Environ 45 s</option>
+          <option value="75">Environ 75 s</option>
+        </select>
+        <button id="go">Créer les clips</button>
+      </div>
+      <p id="msg" role="status"></p>
+      <div id="line" title="Position des extraits dans la vidéo"></div>
+      <div id="grid"></div>
+    </main>
+    <script>
+      const get = (id) => document.getElementById(id);
+
+      function el(tag, props, parent) {
+        const element = Object.assign(document.createElement(tag), props);
+        parent.append(element);
+        return element;
+      }
+
+      async function api(path, options) {
+        const response = await fetch(path, options);
+        const data = await response.json();
+        if (!response.ok) {
+          throw Error(
+            typeof data.detail === "string" ? data.detail : "Demande invalide"
+          );
+        }
+        return data;
+      }
+
+      get("go").addEventListener("click", async () => {
+        get("go").disabled = true;
+        get("grid").textContent = "";
+        get("line").textContent = "";
+        get("line").style.display = "none";
+        try {
+          const { id } = await api("/api/jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              url: get("url").value.trim(),
+              count: Number(get("count").value),
+              length: Number(get("len").value),
+            }),
+          });
+          let shown = 0;
+          let job;
+          do {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            job = await api(`/api/jobs/${id}`);
+            get("msg").textContent =
+              job.status === "done"
+                ? "Vos clips sont prêts."
+                : job.status === "error"
+                  ? `Erreur : ${job.step}`
+                  : job.step;
+
+            for (const clip of job.clips.slice(shown)) {
+              get("line").style.display = "block";
+              const marker = el("i", {}, get("line"));
+              marker.style.cssText =
+                `left:${clip.start / job.duration * 100}%;` +
+                `width:${(clip.end - clip.start) / job.duration * 100}%`;
+
+              const card = el("article", {}, get("grid"));
+              el("video", {
+                src: clip.file,
+                controls: true,
+                playsInline: true,
+              }, card);
+              el("h2", { textContent: clip.title }, card);
+              el("p", {
+                textContent: `Score estimé ${clip.score}/100. ${clip.reason}`,
+              }, card);
+              el("p", { textContent: clip.hashtags }, card);
+              el("a", {
+                className: "dl",
+                href: clip.file,
+                download: `clip-${++shown}.mp4`,
+                textContent: "Télécharger",
+              }, card);
+            }
+          } while (job.status === "running");
+        } catch (error) {
+          get("msg").textContent = error.message;
+        }
+        get("go").disabled = false;
+      });
+
+      get("url").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") get("go").click();
+      });
+    </script>
+  </body>
+</html>

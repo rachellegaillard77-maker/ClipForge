@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+anthropic
+faster-whisper
+yt-dlp[default]
+opencv-python-headless>=4.9,<5
